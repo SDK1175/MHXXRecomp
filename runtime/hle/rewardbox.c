@@ -31,7 +31,9 @@
 static uint64_t g_a_since, g_next_ns;  // A went down in the grid (0: not held); the next send's time
 static bool g_selected;                // the cursor has gone on to the second item
 
-static uint32_t pad(void) { return LD32(A_REWARDBOX_G_PAD); }  // (as the update finds it)
+// The update loads the pointer's address from A_REWARDBOX_G_PAD, then the pointer, then sFestaPad: two loads (0.11.0
+// read only one, so PAD_ON / PAD_TRG came from the wrong object: the hold started without A, issue #7)
+static uint32_t pad(void) { uint32_t p = LD32(A_REWARDBOX_G_PAD); return p ? LD32(p) : 0; }
 
 // The slot at (x, y) on the page: its address, 0 when there is no such array
 static uint32_t slot_at(uint32_t o, uint32_t mode, uint32_t x, uint32_t y) {
@@ -89,6 +91,7 @@ static void hold_step(Cpu *c, uint32_t o, uint32_t mode, uint32_t p, uint64_t no
 static void rewards(Cpu *c) {
     uint32_t o = c->r[0], mode = c->r[1], p = pad();
     uint64_t now = plat_now_ns();
+    if (!p) { fnhook_call_original(c, FN_REWARDS); return; }
     bool held = config_live_quest_hold_send() && LD32(o + 0x44) == ST_SEND && (LD32(p + PAD_ON) & B_A);
     if (!held) g_a_since = 0;
     else if (!g_a_since && (LD32(p + PAD_TRG) & B_A)) g_a_since = now, g_selected = false;  // (a hold begins with a press in the
