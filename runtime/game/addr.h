@@ -148,6 +148,8 @@
 #define A_REWARDBOX_FN_UPDATE                0x585848u  // GU 1.4.0: 0x588ee8  the quest rewards screen's update (screen, mode)
 #define A_REWARDBOX_G_PAD                    0x1a5af6cu // GU 1.4.0: 0x1a3931c  sFestaPad * (as the update loads it)
 #define REWARDBOX_PORTED (A_REWARDBOX_FN_UPDATE && A_REWARDBOX_G_PAD)
+#define A_ATKSTEP_FN_UPDATE                  0x36678cu  // GU 1.4.0: 0x36919c  (attack) the generic attack update
+#define ATKSTEP_PORTED (A_ATKSTEP_FN_UPDATE && A_G_SYSTEM)
 #define URGENTCREDIT_PORTED (A_URGENTCREDIT_FN_URGENT && A_URGENTCREDIT_FN_UNLOCKED)
 
 // ---- runtime/hle/vi.c
