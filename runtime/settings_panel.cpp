@@ -376,6 +376,7 @@ bool equal(const Config &a, const Config &b) {
     SAME(show_battery);
     SAME(updates);
     SAME(hp.village);
+    SAME(hp.stagger);
     SAME(hp.quests);
 #undef SAME
     if (memcmp(a.pad_binds, b.pad_binds, sizeof a.pad_binds))
@@ -1493,6 +1494,8 @@ std::vector<Row> main_rows() {
         number(r, "hp.village", tr("Village quests in Hub, 4 hunters"), &c.hp.village, lo("HubHP"), hi("HubHP"), .05f,
                ini("HubHP"));
         r.back().help = tr("A Village quest's monster HP from the Hub: x1 alone, this with four hunters, evenly between (2.0: x1.33 with two, x1.67 with three). The hunter factors above multiply it again.");
+        add_bool(r, "hp.stagger", "Scale flinch and part breaks", &c.hp.stagger, ini("ScaleStagger"));
+        r.back().help = tr("Flinch and part break (and tail cut) thresholds get the same multiplier as the HP, so a tougher monster doesn't flinch or break more often. In a hub the host's setting is used.");
         action(r, "hp.advanced", tr("Per-quest overrides"), []() { s.advanced = !s.advanced; });
         r.back().help = per_quest;
         if (s.advanced) {

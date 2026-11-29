@@ -3,7 +3,8 @@
 // others attack, defense...; a village 5-star Rathalos uses row 14, HP x0.52). The game makes a monster's HP its base
 // HP x that multiplier, in two functions that read the row through one getter (0x2baaac: monster, column 0 = HP,
 // 1 = attack, 2 = the rest). Hooked there: for the HP column in a Hub-type quest the getter returns a copy of the
-// row with only the HP multiplier scaled, so attack, defense, size, stamina... stay as the quest made them.
+// row with only the HP multiplier scaled, so attack, defense, size, stamina... stay as the quest made them; and for
+// column 2 one with the flinch multiplier scaled by the same factor (issue #4).
 // Village quests (numbers below 10000, and the village Prowler quests 100000-109999) are left alone: they are
 // played alone - unless posted in the Hub or the Hunters' Pub ([Village Quests], runtime/hle/villagehub.c): then
 // their HP grows with the hunters first (MHXX Recomp: x1 alone up to [Village Quests] HubHP with four, evenly between;
@@ -94,10 +95,24 @@ static float village_factor(int n) {
 static float f32(uint32_t w) { float f; memcpy(&f, &w, 4); return f; }
 static uint32_t u32f(float f) { uint32_t w; memcpy(&w, &f, 4); return w; }
 
+// Column 2's +0x0c: the flinch (stagger) multiplier, times each part's and the monster's flinch thresholds (callers
+// 0x298348, 0x29bf24, 0x10e34a8...). Scaled with the HP (issue #4): with x2 HP a monster no longer flinches twice as
+// often for the hunt's length. [Monster HP] ScaleStagger (the hub host's in a hub we joined).
+#define COL_STAGGER_OFF 0x0cu
+
+static bool stagger_on(void) {
+    HpScale own;
+    config_live_hp(&own);
+    pthread_mutex_lock(&g_lock);
+    bool on = g_have_host ? g_host.stagger : own.stagger;
+    pthread_mutex_unlock(&g_lock);
+    return on;
+}
+
 static void nando_row(Cpu *c) {
     uint32_t em = c->r[0], column = c->r[1];
     fnhook_call_original(c, FN_NANDO_ROW);
-    if (column != 0) return;
+    if (column != 0 && (column != 2 || !stagger_on())) return;
     uint32_t row = c->r[0], sen = LDG(G_SENEMY), tbl = sane(sen) ? LD32(sen + 0x257c) : 0;
     // (outside quests the getter gives a fixed row, not one of the table's)
     if (!sane(tbl) || row < LD32(tbl + 0x64) || row >= LD32(tbl + 0x64) + LD32(tbl + 0x68) * ROW_SIZE) return;
@@ -106,21 +121,28 @@ static void nando_row(Cpu *c) {
     if (!q || (village_quest(q) && !from_hub)) return;
     int n = hunters();
     bool host;
-    float v = village_quest(q) ? village_factor(n) : 1.0f, f = v * factor(q, n, &host), hp = f32(LD32(row));
+    float v = village_quest(q) ? village_factor(n) : 1.0f, f = v * factor(q, n, &host);
+    uint32_t at = column == 0 ? 0u : COL_STAGGER_OFF;
+    float base = f32(LD32(row + at));
     uint32_t info = sane(em) ? LD32(em + EN_INFO) : 0;
-    LOG("[hpscale] quest %u, %d hunter(s): monster %u, HP x%.2f (row %u) x %.2f%s%s = x%.3f\n", q, n,
-        sane(info) ? LD16(info + 0x1b6) : 0xffffu, hp, (row - LD32(tbl + 0x64)) / ROW_SIZE, f,
-        v != 1.0f ? " (Village quest from the Hub)" : "", host ? " (the hub host's setting)" : "", hp * f);
-    if (ENV("MHGU_LOG_HPSCALE")) g_watch = info, g_watch_at = plat_now_ns();
+    if (column == 0) {
+        LOG("[hpscale] quest %u, %d hunter(s): monster %u, HP x%.2f (row %u) x %.2f%s%s = x%.3f\n", q, n,
+            sane(info) ? LD16(info + 0x1b6) : 0xffffu, base, (row - LD32(tbl + 0x64)) / ROW_SIZE, f,
+            v != 1.0f ? " (Village quest from the Hub)" : "", host ? " (the hub host's setting)" : "", base * f);
+        if (ENV("MHGU_LOG_HPSCALE")) g_watch = info, g_watch_at = plat_now_ns();
+    } else if (f != 1.0f && ENV("MHGU_LOG_HPSCALE")) {
+        LOG("[hpscale] monster %u: flinch x%.2f (row %u) x %.2f = x%.3f\n", sane(info) ? LD16(info + 0x1b6) : 0xffffu,
+            base, (row - LD32(tbl + 0x64)) / ROW_SIZE, f, base * f);
+    }
     if (f == 1.0f) return;
     uint32_t copy = g_ring + ROW_SIZE * (__atomic_fetch_add(&g_ring_next, 1, __ATOMIC_RELAXED) % RING);
     memcpy(G2H(copy), G2H(row), ROW_SIZE);
-    ST32(copy, u32f(hp * f));
+    ST32(copy + at, u32f(base * f));
     c->r[0] = copy;
 }
 
 // ---- the host's settings to the others in the hub
-// Message: u8 magic, u8 -, u16 quest overrides; float scale[4]; per override u32 quest, float scale[4]; float HubHP.
+// Message: u8 magic, u8 flags (1: ScaleStagger), u16 quest overrides; float scale[4]; per override u32 quest, float scale[4]; float HubHP.
 void hpscale_tick(void) {
     uint32_t gc = LDG(G_GAMECONTROL);
     if (sane(gc) && LD8(gc + 0x4c) <= 7) g_town = LD8(gc + 0x4c);
@@ -146,7 +168,7 @@ void hpscale_tick(void) {
     config_live_hp(&own);
     const HpScale *s = &own;
     int nq = s->quests;
-    m[0] = SYNC_MAGIC, m[1] = 0, m[2] = (uint8_t)nq, m[3] = (uint8_t)(nq >> 8);
+    m[0] = SYNC_MAGIC, m[1] = s->stagger ? 1 : 0, m[2] = (uint8_t)nq, m[3] = (uint8_t)(nq >> 8);
     memcpy(m + 4, s->scale, 16);
     for (int i = 0; i < nq; i++) {
         memcpy(m + 20 + 20 * i, &s->quest[i].quest, 4);
@@ -169,6 +191,7 @@ void hpscale_aux_received(const void *data, uint32_t len) {
         memcpy(s.quest[i].scale, m + 24 + 20 * i, 16);
     }
     memcpy(&s.village, m + 20 + 20 * nq, 4);
+    s.stagger = m[1] & 1;  // (hosts before 0.11.0 send 0: not scaled, as they do themselves)
     if (!(s.village >= HP_SCALE_MIN && s.village <= HP_SCALE_MAX)) return;
     for (int i = 0; i <= nq; i++)  // (a damaged or hostile message: keep to the range the ini allows)
         for (int k = 0; k < 4; k++) {
@@ -177,14 +200,14 @@ void hpscale_aux_received(const void *data, uint32_t len) {
         }
     pthread_mutex_lock(&g_lock);
     bool changed = !g_have_host || memcmp(g_host.scale, s.scale, 16) || g_host.quests != s.quests ||
-                   g_host.village != s.village;
+                   g_host.village != s.village || g_host.stagger != s.stagger;
     g_host = s;
     g_have_host = true;
     pthread_mutex_unlock(&g_lock);
     if (changed)
         LOG("[hpscale] the hub host's [Monster HP] settings apply: x%.2f / %.2f / %.2f / %.2f for 1-4 hunters, "
-            "%d quest(s) set apart, Village quests x%.2f first\n", s.scale[0], s.scale[1], s.scale[2], s.scale[3],
-            s.quests, s.village);
+            "%d quest(s) set apart, Village quests x%.2f first, flinch and part breaks %s\n", s.scale[0], s.scale[1],
+            s.scale[2], s.scale[3], s.quests, s.village, s.stagger ? "scaled too" : "not scaled");
 }
 
 void hpscale_init(void) {

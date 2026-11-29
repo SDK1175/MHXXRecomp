@@ -50,6 +50,7 @@ enum {
 typedef struct {
     float scale[4];  // by the number of hunters (index: hunters - 1)
     float village;   // Village quests posted in the Hub / Pub: this first, then scale ([Village Quests] HubHP)
+    int stagger;     // [Monster HP] ScaleStagger: flinch / part break thresholds scaled with the HP too
     int quests;
     struct { uint32_t quest; float scale[4]; } quest[HP_QUESTS_MAX];  // per quest, in place of scale
 } HpScale;

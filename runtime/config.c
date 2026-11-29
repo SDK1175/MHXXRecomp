@@ -81,7 +81,7 @@
     .sync_small_monsters = 1,                                                                       \
     .share_urgent = 1,                                                                              \
     /* [Monster HP, Village Quests] */                                                              \
-    .hp = {{1, 1, 1, 1}, 2},                                                                        \
+    .hp = {{1, 1, 1, 1}, 2, 1},                                                                     \
     .village_in_hub = 1,                                                                            \
     /* [Discord] */                                                                                 \
     .discord = 1,                                                                                   \
@@ -425,6 +425,11 @@ static const char DEFAULT_INI[] =
     "3Players = 1.0\n"
     "4Players = 1.0\n"
     "\n"
+    "; Scale the flinch and part break thresholds (also tail cuts) by the same multiplier, so a monster with more\n"
+    "; HP doesn't flinch and break more often for the hunt's length. Attack, defense, stamina... are not changed.\n"
+    "; Default: On\n"
+    "ScaleStagger = On\n"
+    "\n"
     "; (Optional: quest-specific HP multipliers go here. Comma-separated per playercount, 1 line per quest. Example:)\n"
     "; Quest10107 = 1.0, 1.0, 1.0, 1.0\n"
     "\n"
@@ -739,6 +744,7 @@ const ConfigSetting g_settings[] = {
     {"Monster HP", "3Players|3Player", SET_FACTOR, F(hp.scale[2]), 0, HP_SCALE_MIN, HP_SCALE_MAX, NULL, NULL, false, ERR_HP},
     {"Monster HP", "4Players|4Player", SET_FACTOR, F(hp.scale[3]), 0, HP_SCALE_MIN, HP_SCALE_MAX, NULL, NULL, false, ERR_HP},
     ON_OFF("Village Quests", "VillageQuestsInHub", village_in_hub, false),
+    ON_OFF("Monster HP", "ScaleStagger", hp.stagger, false),
     {"Village Quests", "HubHP", SET_FACTOR, F(hp.village), 0, HP_SCALE_MIN, HP_SCALE_MAX, NULL, NULL, false, ERR_VILLAGE},
     ON_OFF("Discord", "RichPresence", discord, false),
     ON_OFF("Discord", "ShowHunter", discord_hunter, false),
@@ -1296,8 +1302,9 @@ void config_load(void) {
         g_config.msaa, g_config.fxaa ? "on" : "off", g_config.face_buttons == FACE_LABEL ? "label" : "position",
         g_config.background_input ? "on" : "off");
     const HpScale *hp = &g_config.hp;
-    LOG("[config] monster HP in Hub quests: x%.2f / %.2f / %.2f / %.2f for 1-4 hunters, %d quest(s) set apart\n",
-        hp->scale[0], hp->scale[1], hp->scale[2], hp->scale[3], hp->quests);
+    LOG("[config] monster HP in Hub quests: x%.2f / %.2f / %.2f / %.2f for 1-4 hunters, %d quest(s) set apart, flinch and "
+        "part breaks %s\n", hp->scale[0], hp->scale[1], hp->scale[2], hp->scale[3], hp->quests,
+        hp->stagger ? "scaled too" : "not scaled");
     LOG("[config] Village quests at the Hub counter: %s (their HP x%.2f first)\n", g_config.village_in_hub ? "on" : "off",
         hp->village);
 }
