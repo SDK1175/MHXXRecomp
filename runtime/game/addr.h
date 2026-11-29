@@ -143,6 +143,8 @@
 // ---- runtime/hle/urgentcredit.c
 #define A_URGENTCREDIT_FN_URGENT             0x5ab000u  // GU 1.4.0: 0x5ae75c  (sQuest) -> an Urgent quest
 #define A_URGENTCREDIT_FN_UNLOCKED           0x745e98u  // GU 1.4.0: 0x74af8c  (quest number, 0xff, 0) -> unlocked in this save
+#define A_URGENTCREDIT_FN_PERMIT             0x5ab00cu  // GU 1.4.0: 0x5ae768  (sQuest) -> a Special Permit (Deviant) quest
+#define A_URGENTCREDIT_LR_CLEAR              0x585720u  // GU 1.4.0: 0x588dc0  the clear-flag function's call of FN_PERMIT returns here
 #define URGENTCREDIT_PORTED (A_URGENTCREDIT_FN_URGENT && A_URGENTCREDIT_FN_UNLOCKED)
 
 // ---- runtime/hle/vi.c

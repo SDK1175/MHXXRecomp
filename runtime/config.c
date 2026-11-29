@@ -80,6 +80,7 @@
     .hub_consent = 0,                                                                               \
     .sync_small_monsters = 1,                                                                       \
     .share_urgent = 1,                                                                              \
+    .share_deviant = 1,                                                                             \
     /* [Monster HP, Village Quests] */                                                              \
     .hp = {{1, 1, 1, 1}, 2, 1},                                                                     \
     .village_in_hub = 1,                                                                            \
@@ -415,6 +416,12 @@ static const char DEFAULT_INI[] =
     "; Default: On\n"
     "ShareUrgentCredit = On\n"
     "\n"
+    "; Clearing a Deviant (Special Permit) quest posted by someone else also counts for you, if you have unlocked it\n"
+    "; yourself, so the next level unlocks as if you had posted it. The original game only counts it for the hunter who\n"
+    "; posted it. This only changes your own save, the others in the quest have their own setting.\n"
+    "; Default: On\n"
+    "ShareDeviantCredit = On\n"
+    "\n"
     "[Monster HP]\n"
     "; Playercount-specific HP multipliers for monsters in Hub quests.\n"
     "; Only affects large monster health.\n"
@@ -739,6 +746,7 @@ const ConfigSetting g_settings[] = {
     ON_OFF("Multiplayer", "HubConsent", hub_consent, false),
     ON_OFF("Multiplayer", "SyncSmallMonsters", sync_small_monsters, false),
     ON_OFF("Multiplayer", "ShareUrgentCredit", share_urgent, false),
+    ON_OFF("Multiplayer", "ShareDeviantCredit", share_deviant, false),
     {"Monster HP", "1Player|1Players", SET_FACTOR, F(hp.scale[0]), 0, HP_SCALE_MIN, HP_SCALE_MAX, NULL, NULL, false, ERR_HP},
     {"Monster HP", "2Players|2Player", SET_FACTOR, F(hp.scale[1]), 0, HP_SCALE_MIN, HP_SCALE_MAX, NULL, NULL, false, ERR_HP},
     {"Monster HP", "3Players|3Player", SET_FACTOR, F(hp.scale[2]), 0, HP_SCALE_MIN, HP_SCALE_MAX, NULL, NULL, false, ERR_HP},

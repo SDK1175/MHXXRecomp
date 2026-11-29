@@ -74,6 +74,7 @@ typedef struct {
     int sync_small_monsters;  // multiplayer: small monsters synced like large ones (runtime/net/emsync.c)
     int bonus_content;        // free downloads copied from a donor save into saves without any (runtime/services/bonus.c)
     int village_in_hub;       // L / R at the Hub's / Pub's quest counter switch to Village quests (runtime/hle/villagehub.c)
+    int share_deviant;        // the same for an unlocked Deviant (Special Permit) quest (runtime/hle/urgentcredit.c)
     int share_urgent;         // an unlocked Urgent quest someone else posted counts when cleared (runtime/hle/urgentcredit.c)
     HpScale hp;               // large monster HP in Hub-type quests (runtime/hle/hpscale.c)
     float mouse_sensitivity;  // mouse look: times the hunt camera's angle per count (runtime/hle/mousecam.c), and
@@ -239,6 +240,7 @@ int config_live_sync_small_monsters(void);  // [Multiplayer] SyncSmallMonsters (
 int config_live_bonus_content(void);    // [Bonus Content] BonusContent: each time the game opens a save (services/bonus.c)
 int config_live_discord(void);         // [Discord] RichPresence
 int config_live_discord_hunter(void);  // [Discord] ShowHunter
+int config_live_share_deviant(void);   // [Multiplayer] ShareDeviantCredit
 int config_live_share_urgent(void);    // [Multiplayer] ShareUrgentCredit
 int config_live_hub_consent(void);     // [Multiplayer] HubConsent (net/ldn.c)
 int config_live_title_back_exit(void); // [Application] TitleBackExit

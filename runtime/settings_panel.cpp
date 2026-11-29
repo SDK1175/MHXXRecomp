@@ -344,6 +344,7 @@ bool equal(const Config &a, const Config &b) {
     SAME(bonus_content);
     SAME(village_in_hub);
     SAME(share_urgent);
+    SAME(share_deviant);
     SAME(hub_consent);
     SAME(title_back_exit);
     SAME(quest_skip);
@@ -980,6 +981,7 @@ void reset_section() {
         c.sync_small_monsters = f.sync_small_monsters;
         c.village_in_hub = f.village_in_hub;
         c.share_urgent = f.share_urgent;
+        c.share_deviant = f.share_deviant;
         c.hub_consent = f.hub_consent;
         c.hp = f.hp;
         quest_keys();
@@ -1486,6 +1488,7 @@ std::vector<Row> main_rows() {
         if (EMSYNC_PORTED) add_bool(r, "sync", "Sync small monsters", &c.sync_small_monsters, ini("SyncSmallMonsters"));
         if (VILLAGEHUB_PORTED) add_bool(r, "village", "Village quests in Hub", &c.village_in_hub, ini("VillageQuestsInHub"));
         if (URGENTCREDIT_PORTED) add_bool(r, "urgent", "Urgent quests count for all", &c.share_urgent, ini("ShareUrgentCredit"));
+        if (URGENTCREDIT_PORTED) add_bool(r, "deviant", "Deviant quests count for all", &c.share_deviant, ini("ShareDeviantCredit"));
         if (!HPSCALE_PORTED) break;
         header(r, "hp.header", tr("Monster HP Scaling"));
         for (int i = 0; i < 4; i++)

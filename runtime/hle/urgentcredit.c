@@ -12,6 +12,13 @@
 // (+0x500 of the object at 0x1a390e0: 206 and 303 in byte 1, 10216 in byte 0xc, 10307 in 0xd, 11204 in 0xaf). The script
 // module isn't loaded during a hunt (the answer is then always no), but is on the result screen, where 0x588d40 runs.
 // The save is each player's own, so this needs nothing from the host and changes nothing for the others in the quest.
+//
+// Deviant quests (Special Permit) the same way, with ini [Multiplayer] ShareDeviantCredit (MHGU Recomp f6aa2dc, issue
+// #3): the second check above, 0x5ae768 (MHXX 0x5ab00c), is made to say no when the quest is unlocked in this save, so
+// the next level unlocks as if you had posted it; a level not unlocked here still doesn't count (no skipping levels).
+// 0x5ab00c is also asked in a hunt for the damage scaling of Special Permit quests (MHXX 0x370708), so only the call
+// from the clear function (MHXX 0x58571c, returning to 0x585720; the code around it is GU's instruction for
+// instruction) is changed.
 #include "../game/addr.h"
 #include <string.h>
 
@@ -20,6 +27,8 @@
 
 #define FN_URGENT   A_URGENTCREDIT_FN_URGENT  // (sQuest) -> an Urgent quest
 #define FN_UNLOCKED A_URGENTCREDIT_FN_UNLOCKED  // (quest number, 0xff, 0) -> unlocked in this save
+#define FN_PERMIT   A_URGENTCREDIT_FN_PERMIT  // (sQuest) -> a Special Permit (Deviant) quest
+#define LR_CLEAR    A_URGENTCREDIT_LR_CLEAR   // the clear function's call of FN_PERMIT returns here
 #define SQ_QUEST_NO 0xe0u      // sQuest: the quest number
 
 static bool unlocked(Cpu *c, uint32_t q) {
@@ -44,7 +53,20 @@ static void urgent(Cpu *c) {
     c->r[0] = 0;
 }
 
+static void permit(Cpu *c) {
+    uint32_t q = LD32(c->r[0] + SQ_QUEST_NO), lr = c->r[14];
+    fnhook_call_original(c, FN_PERMIT);
+    if (lr != LR_CLEAR || !(c->r[0] & 1) || !config_live_share_deviant()) return;
+    if (!unlocked(c, q)) {
+        LOG("[deviant] quest %07u cleared, posted by someone else: not unlocked in this save, it doesn't count\n", q);
+        return;
+    }
+    LOG("[deviant] quest %07u cleared, posted by someone else: it counts here too\n", q);
+    c->r[0] = 0;
+}
+
 void urgentcredit_init(void) {
     PORT_OFF(URGENTCREDIT, "shared Urgent quest credit");
     fnhook_set(FN_URGENT, hle_register("urgentcredit:urgent", urgent));
+    fnhook_set(FN_PERMIT, hle_register("urgentcredit:permit", permit));
 }
