@@ -81,6 +81,7 @@
     .sync_small_monsters = 1,                                                                       \
     .share_urgent = 1,                                                                              \
     .share_deviant = 1,                                                                             \
+    .quest_hold_send = 1,                                                                           \
     /* [Monster HP, Village Quests] */                                                              \
     .hp = {{1, 1, 1, 1}, 2, 1},                                                                     \
     .village_in_hub = 1,                                                                            \
@@ -450,6 +451,11 @@ static const char DEFAULT_INI[] =
     "; Default: 2.0\n"
     "HubHP = 2.0\n"
     "\n"
+    "[Quest Rewards]\n"
+    "; At the end of a quest, press and hold A on the Reward Box (Send to the Item Box option) to rapidly send items one-by-one, similar to World/Rise/Wilds.\n"
+    "; Default: On\n"
+    "HoldASend = On\n"
+    "\n"
     "[Discord]\n"
     "; Show what you're doing in the game on your Discord profile (Discord must be running on this computer):\n"
     "; where you are, the quest's monsters and how many hunters are with you\n"
@@ -747,6 +753,7 @@ const ConfigSetting g_settings[] = {
     ON_OFF("Multiplayer", "SyncSmallMonsters", sync_small_monsters, false),
     ON_OFF("Multiplayer", "ShareUrgentCredit", share_urgent, false),
     ON_OFF("Multiplayer", "ShareDeviantCredit", share_deviant, false),
+    ON_OFF("Quest Rewards", "HoldASend", quest_hold_send, false),
     {"Monster HP", "1Player|1Players", SET_FACTOR, F(hp.scale[0]), 0, HP_SCALE_MIN, HP_SCALE_MAX, NULL, NULL, false, ERR_HP},
     {"Monster HP", "2Players|2Player", SET_FACTOR, F(hp.scale[1]), 0, HP_SCALE_MIN, HP_SCALE_MAX, NULL, NULL, false, ERR_HP},
     {"Monster HP", "3Players|3Player", SET_FACTOR, F(hp.scale[2]), 0, HP_SCALE_MIN, HP_SCALE_MAX, NULL, NULL, false, ERR_HP},

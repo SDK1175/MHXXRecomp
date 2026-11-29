@@ -345,6 +345,7 @@ bool equal(const Config &a, const Config &b) {
     SAME(village_in_hub);
     SAME(share_urgent);
     SAME(share_deviant);
+    SAME(quest_hold_send);
     SAME(hub_consent);
     SAME(title_back_exit);
     SAME(quest_skip);
@@ -982,6 +983,7 @@ void reset_section() {
         c.village_in_hub = f.village_in_hub;
         c.share_urgent = f.share_urgent;
         c.share_deviant = f.share_deviant;
+        c.quest_hold_send = f.quest_hold_send;
         c.hub_consent = f.hub_consent;
         c.hp = f.hp;
         quest_keys();
@@ -1489,6 +1491,10 @@ std::vector<Row> main_rows() {
         if (VILLAGEHUB_PORTED) add_bool(r, "village", "Village quests in Hub", &c.village_in_hub, ini("VillageQuestsInHub"));
         if (URGENTCREDIT_PORTED) add_bool(r, "urgent", "Urgent quests count for all", &c.share_urgent, ini("ShareUrgentCredit"));
         if (URGENTCREDIT_PORTED) add_bool(r, "deviant", "Deviant quests count for all", &c.share_deviant, ini("ShareDeviantCredit"));
+        if (REWARDBOX_PORTED) {
+            add_bool(r, "rewards.hold", "Hold A to send items to box", &c.quest_hold_send, ini("HoldASend"));
+            r.back().help = tr("At the end of a quest, press and hold A on the Reward Box (Send to the Item Box option) to rapidly send items one-by-one, similar to World/Rise/Wilds.");
+        }
         if (!HPSCALE_PORTED) break;
         header(r, "hp.header", tr("Monster HP Scaling"));
         for (int i = 0; i < 4; i++)

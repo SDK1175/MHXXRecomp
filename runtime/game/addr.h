@@ -145,6 +145,9 @@
 #define A_URGENTCREDIT_FN_UNLOCKED           0x745e98u  // GU 1.4.0: 0x74af8c  (quest number, 0xff, 0) -> unlocked in this save
 #define A_URGENTCREDIT_FN_PERMIT             0x5ab00cu  // GU 1.4.0: 0x5ae768  (sQuest) -> a Special Permit (Deviant) quest
 #define A_URGENTCREDIT_LR_CLEAR              0x585720u  // GU 1.4.0: 0x588dc0  the clear-flag function's call of FN_PERMIT returns here
+#define A_REWARDBOX_FN_UPDATE                0x585848u  // GU 1.4.0: 0x588ee8  the quest rewards screen's update (screen, mode)
+#define A_REWARDBOX_G_PAD                    0x1a5af6cu // GU 1.4.0: 0x1a3931c  sFestaPad * (as the update loads it)
+#define REWARDBOX_PORTED (A_REWARDBOX_FN_UPDATE && A_REWARDBOX_G_PAD)
 #define URGENTCREDIT_PORTED (A_URGENTCREDIT_FN_URGENT && A_URGENTCREDIT_FN_UNLOCKED)
 
 // ---- runtime/hle/vi.c
