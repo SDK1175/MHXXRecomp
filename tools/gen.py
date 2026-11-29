@@ -161,6 +161,12 @@ MHXX_PATCHES = {
     # Town NPC fade and its speech bubble (GU 0x8c2e34 / 0x8c127c; tables 0x8b7d98 / 0x8b61c8: 2500^2, 1800^2)
     ('main', 0x8b7cdc): (0xED924A00, '{ extern float npc_fade_dist2(float); c->v.f[8] = npc_fade_dist2(LDF(c->r[2])); }'),
     ('main', 0x8b611c): (0xED924A00, '{ extern float npc_fade_dist2(float); c->v.f[8] = npc_fade_dist2(LDF(c->r[2])); }'),
+    # Cut-in views at high frame rates (runtime/hle/stageview.c; MHGU Recomp 0e4e158, issue #5): the common script's
+    # camera helper 0x5d30a8 (GU 0x5d6df0) pushes its view again every update the script still asks for it and pops it
+    # once; with the view already up (state 10, s16 at r5) it now skips the push (`ldr r0, [r4, #0x18]`, its first
+    # instruction; GU 0x5d6e74) for its end (0x5d327c, `ldrh r0, [r5]`; GU 0x5d6fc4)
+    ('main', 0x5d312c): (0xE5940018, '{ extern int stageview_skip_push(uint32_t); if (stageview_skip_push(c->r[5])) '
+                         'goto L_5d327c; c->r[0] = LD32(c->r[4] + 0x18u); }'),
 }
 # Monster jumps: every GU_EMJUMP store is in MHXX 0xb798 lower, the same words (checked word for word, each group).
 MHXX_EMJUMP = [(a - 0xb798, kind, axis, jerk) for a, kind, axis, jerk in GU_EMJUMP]
