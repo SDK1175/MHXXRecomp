@@ -98,6 +98,23 @@ func TestAdminView(t *testing.T) {
 		t.Fatalf("lan: %+v", m)
 	}
 
+	// the public counts: three hunters in one room, and none of their names or ids
+	res, err := http.Get(hs.URL + "/api/public")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pub map[string]any
+	json.NewDecoder(res.Body).Decode(&pub)
+	res.Body.Close()
+	if res.StatusCode != 200 || pub["hubs"] != 1.0 || pub["hunters"] != 3.0 || pub["keyed"] != 0.0 {
+		t.Fatalf("public: %d %+v", res.StatusCode, pub)
+	}
+	for k := range pub {
+		if k != "now" && k != "hubs" && k != "hunters" && k != "full" && k != "keyed" {
+			t.Fatalf("public has %q", k)
+		}
+	}
+
 	// the player leaves: the node goes, the hub stays
 	pc.Close()
 	send(t, hc, tUpdate, namedInfo("방장"))

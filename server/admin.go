@@ -136,6 +136,13 @@ func (a *Admin) Handler() http.Handler {
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'")
 		w.Write(b)
 	})
+	// counts only, without the token: for the report site on the same machine (this listener is loopback only).
+	// No names, port ids, room ids or addresses: nothing that tells who is playing or which room is which.
+	mux.HandleFunc("/api/public", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		json.NewEncoder(w).Encode(a.Public())
+	})
 	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
 		if !a.authed(r) {
 			http.Error(w, "forbidden", http.StatusForbidden)
@@ -247,6 +254,34 @@ func nodeName(info []byte, i int) string {
 		return strings.ToValidUTF8(string(b), "?")
 	}
 	return string(b)
+}
+
+// PublicState is what anyone may know about the hub: how busy it is, nothing more.
+type PublicState struct {
+	Now     time.Time `json:"now"`
+	Hubs    int       `json:"hubs"`    // rooms open
+	Hunters int       `json:"hunters"` // players in them (hosts included, LAN players too)
+	Full    int       `json:"full"`    // rooms with no free place
+	Keyed   int       `json:"keyed"`   // rooms with a matchmaking key (seen only by players with the same key)
+}
+
+func (a *Admin) Public() PublicState {
+	s := a.s
+	p := PublicState{Now: time.Now()}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p.Hubs = len(s.hubs)
+	for _, h := range s.hubs {
+		n, max := int(h.info[niNodeCount]), int(h.info[niNodeMax])
+		p.Hunters += n
+		if max > 0 && n >= max {
+			p.Full++
+		}
+		if h.room != [16]byte{} {
+			p.Keyed++
+		}
+	}
+	return p
 }
 
 func (a *Admin) Snapshot() AdminState {

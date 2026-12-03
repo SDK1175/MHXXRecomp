@@ -133,6 +133,7 @@ erDiagram
 | 메서드 | 경로 | 하는 일 |
 |---|---|---|
 | GET | `/` | 관리 화면 (HTML/JS/CSS, 서버 실행 파일에 `go:embed`) |
+| GET | `/api/public` | **토큰 없이** 숫자만: 열린 방 수, 헌터 수, 꽉 찬 방, 매칭 키 방. 이름·포트 ID·방 ID·주소는 없음. 같은 서버의 제보 사이트가 "허브 서버 지금"에 씀 |
 | GET | `/api/state` | 방·참가자·서버 상태 한 번에 |
 | GET | `/api/events` | 실시간 변경 (Server-Sent Events): `room_open`, `room_close`, `member_join`, `member_leave`, `ban`, `stats` |
 | POST | `/api/kick` | `{ip}`: 그 IP의 연결을 끊음 (다시 들어올 수 있음) |
