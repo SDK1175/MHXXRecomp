@@ -7,6 +7,7 @@
   <img src="https://img.shields.io/badge/platform-Windows-c58a2e?style=flat-square&labelColor=1d1e22" alt="Windows">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-c58a2e?style=flat-square&labelColor=1d1e22" alt="MIT"></a>
   <a href="https://github.com/morerokk/MHGURecomp"><img src="https://img.shields.io/badge/based%20on-MHGU%20Recomp-1d1e22?style=flat-square" alt="MHGU Recomp 기반"></a>
+  <a href="https://mhxx-port-report.duckdns.org"><img src="https://img.shields.io/badge/%EC%A0%9C%EB%B3%B4-%EC%82%AC%EC%9D%B4%ED%8A%B8-c58a2e?style=flat-square&labelColor=1d1e22" alt="제보 사이트"></a>
 </p>
 
 > **게임 파일은 들어 있지 않습니다.** 본인 스위치에서 뽑은 본인 소유의 게임(일본판 + 1.5.1 업데이트)이 필요합니다.
@@ -82,9 +83,13 @@ MHXX Recomp는 [MHGU Recomp](https://github.com/morerokk/MHGURecomp)를 포크�
 
 ## 문제가 생기면
 
-- **[구글 폼으로 남기기](https://docs.google.com/forms/d/e/1FAIpQLScC3lvrLqtWjTighlP7S_UbcYKcbeIt0gnN29hMizKGI6MA5Q/viewform)**: 기능 추천, 버그 제보, 불편했던 점. 로그인 없이 익명으로 쓸 수 있습니다.
+- **[제보 사이트](https://mhxx-port-report.duckdns.org)**: 버그, 기능 요청, 플러그인 문제. 회원가입·GitHub 계정 없이 쓸 수 있고,
+  스크린샷은 본문에 붙여 넣고 로그·zip은 첨부합니다. 포팅용 모드(대장간 모드, 스킬 시뮬레이터, Utility 한국어판)도 받습니다.
+  IP 주소는 저장하지 않습니다([개인정보 안내](https://mhxx-port-report.duckdns.org/privacy)).
+  지금 허브 서버에 열린 집회소와 접속 중인 헌터 수는 [허브 현황](https://mhxx-port-report.duckdns.org/hub)에서 볼 수 있습니다.
 - GitHub 계정이 있다면 이 저장소의 [Issues](https://github.com/SDK1175/MHXXRecomp/issues)에 런처 **도구 → 문제 보고**로
   만든 zip(로그와 PC 사양이 들어 있음)을 첨부해 올려 주세요.
+- [구글 폼](https://docs.google.com/forms/d/e/1FAIpQLScC3lvrLqtWjTighlP7S_UbcYKcbeIt0gnN29hMizKGI6MA5Q/viewform)도 그대로 받습니다 (기능 추천, 불편했던 점).
 
 **원본 MHGU Recomp 저장소에는 MHXX 문제를 올리지 말아 주세요.**
 
