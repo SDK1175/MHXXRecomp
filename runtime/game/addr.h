@@ -74,6 +74,11 @@
 #define A_HATESTEP_FN_NOTICE                 0x2b9ae8u  // MHXX 1.5.1 (called once, from 0x2a4238; the same code as GU's: status +0x2bc reset flag, meters +0x29c.. 0..20000). GU 1.4.0: 0x2badac  (monster): the update of its noticing meters
 #define HATESTEP_PORTED (A_HATESTEP_FN_HATE && A_HATESTEP_FN_NOTICE)
 
+// ---- runtime/hle/shellstep.c (from GU's by runtime/game/gu2xx.h: both inside code shared instruction for instruction)
+#define A_SHELLSTEP_FN_W04_UPDATE            0x667714u  // MHXX 1.5.1 (GU range 0x46b3cc + 0x69dc = MHXX 0x466260). GU 1.4.0: 0x66c880  (shell): a bowgun shell's update (uShellPlw04_000, vtable slot 9; MHXX's vtable 0x19826f0)
+#define A_SHELLSTEP_FN_W10_UPDATE            0x674410u  // MHXX 1.5.1 (GU range 0x4780d4 + 0x37e0 = MHXX 0x472f68). GU 1.4.0: 0x67957c  (shell): a Bow arrow's update (uShellPlw10_000, vtable slot 9; MHXX's vtable 0x1983740)
+#define SHELLSTEP_PORTED (A_SHELLSTEP_FN_W04_UPDATE && A_SHELLSTEP_FN_W10_UPDATE)
+
 // ---- runtime/hle/fastload.c (MHXX 1.5.1 found 2026-11-12 from main.bin, by GU's layout: the town code is GU - 0xb160,
 // the sound code GU - 0x51d8)
 #define A_FASTLOAD_FN_TOWN_LEAVE             0x8b25c0u  // MHXX 1.5.1 (switch on +5, state 9 counts +0xe4 down by the step). GU 1.4.0: 0x8bd720  town area, mode 4

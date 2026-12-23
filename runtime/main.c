@@ -88,6 +88,7 @@ static void boot(const char *root) {
     mashrate_init();  // (mashing out of a stun at high frame rates: runtime/hle/mashrate.c)
     fastload_init();  // (the waits between areas, alone: runtime/hle/fastload.c)
     hatestep_init();  // (monsters' attention scores at high frame rates: runtime/hle/hatestep.c)
+    shellstep_init();  // (Pierce shots' hits spaced as at 30 fps: runtime/hle/shellstep.c)
     inflate_init();  // (zlib's inflate_fast as host code, for loading: runtime/hle/inflate.c)
     movelog_init();  // (debug, MHGU_LOG_MOVES: runtime/hle/movelog.c)
     quickhunt_init();  // (debug, MHGU_QUICKHUNT: runtime/hle/quickhunt.c)
