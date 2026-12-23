@@ -42,6 +42,10 @@ void plat_init(void);
 bool plat_exe_path(char *buf, size_t size);
 unsigned long plat_process_id(void);
 bool plat_wait_process(unsigned long pid); // Restart child waits for old host to release saves and logs.
+// Takes an exclusive lock on path (the file made if missing) and keeps it until the process ends. false only when
+// another process holds it (exec.c: two games started from one folder must not both append to cache/programs.src);
+// true too when the lock can't be had for another reason (a read-only folder: the caches won't open for writing either).
+bool plat_lock_file(const char *path);
 // Leaving the game: exit(code), but if its teardown (atexit: draining the GPU, the driver's own) hasn't ended the process
 // within 5 s, plat_hard_exit. A game closed from its window or menu stayed in the background, hung in that teardown
 // (and a restart waits for it: plat_wait_process).
