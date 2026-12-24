@@ -1,6 +1,8 @@
 // NSO loading (AArch32 modules), REL relocation and symbol resolution.
+#include <dirent.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "interp.h"
 #include "mods.h"
@@ -158,7 +160,40 @@ static bool same_as_game(const char *path, const char *mod) {
     if (same) LOG("[mods] %s: exefs/%s is the game's own (identical): not loaded as a code mod\n", mod, name);
     return same;
 }
-static bool skip_mod_module(const char *path, const char *mod) { return same_as_game(path, mod) || forge_module(path, mod); }
+// A mod's subsdk made for MHGU 1.4.0: its exefs holds patches for GU's main (an .ips named by GU's build id, a
+// .pchtxt with GU's nsobid), which jump into it. Its code calls GU's functions and reads GU's objects (and the save) by
+// GU's layout: run in MHXX it would write into MHXX's memory and save where GU keeps other things (MHGU Definitive
+// Edition moves the save's item box and equipment). That isn't translated (docs/gu-data-mods.md): passed over.
+static bool gu_module(const char *path, const char *mod) {
+    char dir[1100];
+    snprintf(dir, sizeof dir, "%s", path);
+    char *slash = strrchr(dir, '/');
+    if (!slash) return false;
+    *slash = 0;
+    DIR *d = opendir(dir);
+    if (!d) return false;
+    bool gu = false;
+    struct dirent *e;
+    while (!gu && (e = readdir(d))) {
+        size_t l = strlen(e->d_name);
+        if (l > 6 && !strcasecmp(e->d_name + l - 7, ".pchtxt")) {
+            char p[1400];
+            snprintf(p, sizeof p, "%s/%s", dir, e->d_name);
+            size_t n;
+            char *t = (char *)read_file(p, &n);
+            for (size_t i = 0; t && i + 24 <= n && !gu; i++) gu = !strncasecmp(t + i, "@nsobid-FB08F1D20FD1204F", 24);
+            free(t);
+        } else gu = l > 4 && !strncasecmp(e->d_name, "FB08F1D20FD1204F", 16) && !strcasecmp(e->d_name + l - 4, ".ips");
+    }
+    closedir(d);
+    if (gu) LOG("[mods] %s: exefs/%s is code made for MHGU (its patches are for MHGU 1.4.0's main): not loaded. A mod's "
+                "own code for MHGU isn't translated to MHXX: it would write into MHXX's memory and save by MHGU's layout\n",
+                mod, strrchr(path, '/') + 1);
+    return gu;
+}
+static bool skip_mod_module(const char *path, const char *mod) {
+    return same_as_game(path, mod) || forge_module(path, mod) || gu_module(path, mod);
+}
 
 static void load_nso(Module *m, const char *path, uint32_t base) {
     size_t len;

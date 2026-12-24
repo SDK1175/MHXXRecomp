@@ -36,10 +36,24 @@
 | 모드 | 상태 | 메모 |
 |---|---|---|
 | No Flexing Mod | ✅ 동작 | 회복약 뒤 근육 자랑 동작을 없앰. `arc\player\quest\com.arc` 하나를 바꿈. 같은 파일을 바꾸는 다른 모드와는 같이 쓰기 어려울 수 있음 |
+| Alisa Ilinichina Amiella (Leather Armor) | ✅ 동작 | 방어구 모델 교체 |
+| Long Sword Avenger (Petrified Saber) | ✅ 동작 | 태도 모델 교체. 같은 arc를 바꾸는 모드와 항목 단위로 합쳐짐 |
+| Heavy Bowgun Raging Roar (Bone Shooter) | ✅ 동작 | 헤비보우건 모델 교체 |
+| Echoes of MH3 Tri | ✅ 동작 | 음악 교체(타이틀, 퀘스트 완료 등). Frontier DOS Music과는 같은 파일을 바꿔서 둘 중 하나만 |
+
+확인된 코드 패치·치트 모드(영문판 주소를 포팅이 덥크 주소로 옮겨 적용, 0.11.3부터):
+
+| 모드 | 상태 | 메모 |
+|---|---|---|
+| WorldsStrongestGen | ✅ 동작 | `exefs`의 영문판 `.ips`/`.pchtxt` |
+| Aerial Jump Slash | ✅ 동작 | 코드 패치 + arc |
+| 2B Armor (Bherna) | ✅ 동작 | 코드 패치 + 모델 |
+| 4U Charge Blade (Ver 1.1.2) | ✅ 동작 | 영문판 치트 파일(`fb08f1d20fd1204f.txt`)을 `cheats\`에. 같이 든 "60 FPS" 치트는 덥크에서 프레임을 흐트러뜨려서 자동으로 빠짐(포팅의 프레임 설정을 쓰세요) |
+| MHGU Definitive Edition | ❌ 안 됨 | 모드 자체 코드(`subsdk1`)가 영문판의 메모리·세이브 구조를 그대로 써서 옮길 수 없음. 세이브 보호를 위해 그 코드는 불러오지 않음 |
 
 ## 데이터 모드 (텍스처)
 
-> **데이터 모드는 더 이상 따로 맞추지 않습니다.** 앞으로의 호환 작업은 **Forge 플러그인(.nro)** 위주로 합니다. 아래의 텍스처 옮기기와 지금 동작하는 모드(IAI SLASH HELM BREAKER 등)는 그대로 유지되지만, 새 데이터 모드(모션·무기 동작·수치 데이터 등)는 동작한다는 보장이 없고 요청을 받아도 작업하지 않을 수 있습니다.
+> **영문판 데이터 모드도 다시 맞추고 있습니다(0.11.3부터).** 모델·모션·사운드처럼 파일을 통째로 바꾸는 모드, 영문판 코드 패치(`.ips`/`.pchtxt`), 영문판 치트 파일이 동작합니다. 글씨(.gmd)·수치 테이블을 바꾸는 모드와 모드 자체 코드(`subsdk`)를 가진 모드는 아직 안 됩니다. 이 자동 호환으로도 안 되는 모드가 있을 수 있습니다.
 
 영문판용 데이터 모드(예: Xbox Controller Layout, Monster Weakness Icons)도 그대로 `mods\모드이름\romfs\`에 넣으면 됩니다.
 영문판은 파일 위치가 덥크와 달라서(`nativeNX/eng/...`, `nativeNX/loc/...`), 포팅이 게임을 켤 때 덥크 위치로 옮겨 넣습니다.
