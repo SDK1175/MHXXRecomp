@@ -1,5 +1,6 @@
 // Host-only test of the cheats folder being read again (cheats_rescan): runtime/cheats.c on a fake code page.
 #include <assert.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,6 +30,18 @@ bool kernel_mapped(uint64_t a, uint32_t size) { return a >= MAIN_BASE && a + siz
 uint32_t dispatch_function_at(uint32_t a, uint32_t *next) { (void)a; *next = 0; return 0; }
 int dispatch_interpret(uint32_t entry, uint32_t end) { (void)entry; (void)end; return 0; }
 void interp_add_range(uint32_t lo, uint32_t hi) { (void)lo; (void)hi; }
+void rt_log(const char *fmt, ...) {
+    va_list a;
+    va_start(a, fmt);
+    vprintf(fmt, a);
+    va_end(a);
+}
+uint32_t gucompat_twin(uint32_t gu) { (void)gu; return 0; }  // (MHGU cheat files: not this test's)
+int gucompat_translate_patch(uint32_t gu, const uint8_t *in, uint32_t len, uint32_t *xx, uint8_t *out, char *why,
+                             size_t whyn) {
+    (void)gu, (void)in, (void)len, (void)xx, (void)out, (void)why, (void)whyn;
+    return 0;
+}
 void input_get(uint64_t *buttons, int32_t sticks[4]) { *buttons = 0; memset(sticks, 0, 16); }
 
 static uint32_t *word(uint32_t off) { return (uint32_t *)G2H(MAIN_BASE + off); }
