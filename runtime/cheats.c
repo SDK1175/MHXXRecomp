@@ -26,6 +26,7 @@
 
 #include "hle/input.h"
 #include "cheats.h"
+#include "gucompat.h"
 #include "interp.h"
 #include "mods.h"
 #include "rt.h"
@@ -178,8 +179,55 @@ static bool dry;
 static char dry_err[200];
 static int dry_count;
 
-static void add_cheat(const char *file, const char *name, bool master, const uint32_t *w, int n, const char *bad) {
+// ---- a cheat file for MHGU 1.4.0 (named by its build id, fb08f1d20fd1204f.txt: GameBanana's MHGU mods ship such)
+// Its codes name GU's main; each code that does goes to MHXX's twin (gucompat_twin / gucompat_translate_patch): a
+// static write (0x0) its address and, for a word of code, the word's jumps and addresses; a condition (0x1) its address.
+// A cheat that loads a pointer (0x5) is left out: what it then writes at an offset from that pointer is a field of a
+// GU object, and MHXX's object need not have it there (GU's "60 FPS" upset MHXX's frame pacing). New code GU's codes
+// write past GU's own (4U Charge Blade's) goes where gucompat keeps such.
+static bool gu_file;
+static char gu_why[160];
+static bool translate_gu(uint32_t *w, int n) {
+    for (int i = 0; i < n;) {
+        int k = op_words(w[i]);
+        if (!k || i + k > n) return true;  // (decode says what is wrong)
+        uint32_t t = op_type(w[i]), region = NIB(w[i], 2);
+        if (t == 0x5) {  // (GU's "60 FPS": a pointer, then +243c: GU's object, which MHXX's need not lay out alike)
+            snprintf(gu_why, sizeof gu_why, "follows a pointer: MHGU's object layout may not be MHXX's");
+            return false;
+        }
+        uint64_t a = (uint64_t)(w[i] & 0xFF) << 32 | w[i + 1];
+        bool main_addr = (t == 0x0 || t == 0x1) && region == 0;
+        if (main_addr) {
+            uint32_t xx;
+            if (a >> 32) { snprintf(gu_why, sizeof gu_why, "an address past 4 GiB"); return false; }
+            if (t == 0x0 && NIB(w[i], 1) == 4) {  // (a word: as a patch, its jumps and addresses too)
+                uint8_t in[4], out[4];
+                memcpy(in, &w[i + 2], 4);
+                if (!gucompat_translate_patch((uint32_t)a, in, 4, &xx, out, gu_why, sizeof gu_why)) return false;
+                memcpy(&w[i + 2], out, 4);
+            } else if (!(xx = gucompat_twin((uint32_t)a))) {
+                snprintf(gu_why, sizeof gu_why, "GU main+%x has no twin in MHXX", (uint32_t)a);
+                return false;
+            }
+            uint32_t abs = MAIN_BASE + xx;  // (new code past GU's is outside main: there, an address of its own)
+            if (abs - MAIN_BASE < g_modules[0].size) w[i] = w[i] & ~0xFFu, w[i + 1] = xx;
+            else w[i] = (w[i] & ~0x00F000FFu) | 4u << 20, w[i + 1] = abs;  // (region 4: not relative)
+        }
+        i += k;
+    }
+    return true;
+}
+
+static void add_cheat(const char *file, const char *name, bool master, const uint32_t *w0, int n, const char *bad) {
     Cheat ch = {0};
+    static uint32_t tw[MAX_OPS * 4];
+    const uint32_t *w = w0;
+    if (gu_file && !bad && n <= (int)(sizeof tw / 4)) {
+        memcpy(tw, w0, n * sizeof *tw);
+        if (translate_gu(tw, n)) w = tw;
+        else bad = gu_why;
+    }
     snprintf(ch.name, sizeof ch.name, "%s", name);
     snprintf(ch.file, sizeof ch.file, "%s", file);
     ch.master = master;
@@ -253,7 +301,10 @@ static void load_file(const char *path, const char *file) {
     s[len] = 0;
     fclose(f);
     bool stray;
+    gu_file = strlen(file) == 16 + 4 && !strncasecmp(file, "fb08f1d20fd1204f", 16);
+    if (gu_file) LOG("[cheats] %s: for MHGU 1.4.0: its codes go to MHXX's addresses\n", file);
     parse_text(s, file, &stray);
+    gu_file = false;
     free(s);
 }
 
@@ -668,6 +719,7 @@ static bool other_build(const char *name) {
     for (int i = 0; i < 16; i++)
         if (!isxdigit((unsigned char)name[i])) return false;
     if (!strncasecmp(name, GAME_MAIN_BUILD_ID_STR, 16)) return false;
+    if (!strncasecmp(name, "fb08f1d20fd1204f", 16)) return false;  // (MHGU 1.4.0's: translated, load_file)
     LOG("[cheats] %s: for another game build (this one is " GAME_MAIN_BUILD_ID_STR "): not loaded\n", name);
     return true;
 }

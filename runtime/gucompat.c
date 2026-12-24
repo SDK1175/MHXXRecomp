@@ -9,6 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "interp.h"
+
 #define NCODE (sizeof GU2XX_CODE / sizeof GU2XX_CODE[0])
 typedef struct { uint32_t gu, xx, len; } Range;  // (offsets from the bases)
 static const Range *by_gu = (const Range *)GU2XX_CODE;  // (the table: sorted by gu)
@@ -726,24 +728,52 @@ void gucompat_check_signatures(const char *plugin, uint32_t ro, uint32_t len) {
 // holds a pointer in names MHXX's data or code. 0, and why, when a part of it has no twin in MHXX.
 static uint32_t movw_imm(uint32_t w) { return (w >> 4 & 0xF000u) | (w & 0xFFFu); }
 static uint32_t movw_set(uint32_t w, uint32_t v) { return (w & 0xFFF0F000u) | (v & 0xF000u) << 4 | (v & 0xFFFu); }
-static uint32_t gu_twin(uint32_t gu) {  // MHXX's offset of GU's code or data at offset gu, 0: none
-    const Range *r = range_of_gu(gu);
-    return r ? r->xx + (gu - r->gu) : global_xx(gu);
+// A mod's new code past GU's (Atmosphere cheats write theirs into the padding after GU's last function: 4U Charge
+// Blade at main+13f1e10): somewhere of its own in MHXX, as close to main as a jump reaches either way. The gap below
+// main first, the one between main and sdk if that is taken; interpreted (interp_add_range), as new code is.
+#define GU_CAVE      0x013EF000u  // (GU's code ends at main+13efd58)
+#define GU_CAVE_SIZE 0x00080000u
+static uint32_t cave;  // its address in MHXX, 0: not set up (or nowhere free)
+static bool cave_ready(void) {
+    static bool tried;
+    if (tried) return cave != 0;
+    tried = true;
+    static const uint32_t at[] = {0x00180000u, 0x02370000u};
+    for (unsigned i = 0; i < sizeof at / sizeof at[0] && !cave; i++) {
+        if (kernel_mapped(at[i], 1) || kernel_mapped(at[i] + GU_CAVE_SIZE - 1, 1)) continue;
+        plat_commit(GUEST_BASE + at[i], GU_CAVE_SIZE);
+        kernel_map_region(at[i], GU_CAVE_SIZE, 3, 7);
+        interp_add_range(at[i], at[i] + GU_CAVE_SIZE);
+        cave = at[i];
+        LOG("[forge] new code past MHGU's (main+%x..%x) goes to %08x in MHXX\n", GU_CAVE, GU_CAVE + GU_CAVE_SIZE, cave);
+    }
+    if (!cave) LOG("[forge] no room for new code past MHGU's: mods that put code there can't be translated\n");
+    return cave != 0;
 }
+static bool in_cave(uint32_t gu) { return gu - GU_CAVE < GU_CAVE_SIZE && !range_of_gu(gu); }
+static uint32_t gu_twin(uint32_t gu) {  // MHXX's offset of GU's code or data at offset gu (or of new code), 0: none
+    const Range *r = range_of_gu(gu);
+    if (r) return r->xx + (gu - r->gu);
+    if (in_cave(gu)) return cave_ready() ? cave - MAIN_BASE + (gu - GU_CAVE) : 0;  // (below main: wraps, as addresses do)
+    return global_xx(gu);
+}
+uint32_t gucompat_twin(uint32_t gu) { return gu_twin(gu); }
+static bool is_code_twin(uint32_t gu) { return range_of_gu(gu) || in_cave(gu); }
 int gucompat_translate_patch(uint32_t gu, const uint8_t *in, uint32_t len, uint32_t *xx, uint8_t *out, char *why,
                              size_t whyn) {
     memcpy(out, in, len);
     const Range *r = range_of_gu(gu);
-    if (r) {  // ---- code
-        if (gu + len - r->gu > r->len) { snprintf(why, whyn, "crosses the end of a stretch of GU's code MHXX shares"); return 0; }
-        *xx = r->xx + (gu - r->gu);
+    if (r || in_cave(gu)) {  // ---- code (or new code past GU's)
+        if (r && gu + len - r->gu > r->len) { snprintf(why, whyn, "crosses the end of a stretch of GU's code MHXX shares"); return 0; }
+        if (!r && !in_cave(gu + len - 1)) { snprintf(why, whyn, "new code at GU main+%x runs past the room for it", gu); return 0; }
+        if (!(*xx = gu_twin(gu))) { snprintf(why, whyn, "no room for new code past GU's"); return 0; }
         if ((gu | len) & 3) return 1;  // (not whole instructions: the bytes as they are)
         uint32_t n = len / 4;
         for (uint32_t i = 0; i < n; i++) {
             uint32_t w, p = gu + 4 * i, q = *xx + 4 * i;
             memcpy(&w, out + 4 * i, 4);
             if ((w >> 28) != 0xF && (w & 0x0E000000u) == 0x0A000000u) {  // B / BL
-                uint32_t t = p + 8 + (uint32_t)((int32_t)(w << 8) >> 6), tx = range_of_gu(t) ? gu_twin(t) : 0;
+                uint32_t t = p + 8 + (uint32_t)((int32_t)(w << 8) >> 6), tx = is_code_twin(t) ? gu_twin(t) : 0;
                 if (!tx) { snprintf(why, whyn, "a jump at GU main+%x to main+%x: no twin in MHXX", p, t); return 0; }
                 int32_t d = (int32_t)(tx - (q + 8));
                 if (d < -0x2000000 || d >= 0x2000000) { snprintf(why, whyn, "a jump at GU main+%x: too far in MHXX", p); return 0; }

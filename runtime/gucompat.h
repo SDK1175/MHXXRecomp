@@ -33,6 +33,8 @@ int gucompat_fix_plugin(const char *name, uint32_t text, uint32_t size);
 uint32_t gucompat_data(uint32_t gu);
 // The address in MHXX of GU's code at main + gu, 0: not in the table
 uint32_t gucompat_code(uint32_t gu);
+// MHXX's offset (from MAIN_BASE) of GU's code or data at main + gu, or of a mod's new code past GU's; 0: none
+uint32_t gucompat_twin(uint32_t gu);
 // A mod's patch of GU 1.4.0's main (image offset gu, len bytes) as one of MHXX's: *xx and out (len bytes). 0 (why
 // says why) when a part of it has no twin in MHXX (runtime/mods.c applies a file's patches all or none)
 int gucompat_translate_patch(uint32_t gu, const uint8_t *in, uint32_t len, uint32_t *xx, uint8_t *out, char *why,
