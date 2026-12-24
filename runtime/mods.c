@@ -10,6 +10,7 @@
 #include <sys/stat.h>
 
 #include "rt.h"
+#include "gucompat.h"
 
 static bool is_dir(const char *p) {
     struct stat st;
@@ -70,11 +71,20 @@ const char *mods_exefs_file(const char *name, char *path, size_t n, bool (*skip)
 }
 
 // ------------------------------------------------------------------ exefs patches
+// A patch of GU 1.4.0's main, held until the whole file is read (apply_gu)
+typedef struct { uint32_t off, len; uint8_t *bytes; } GuPatch;
 typedef struct {
     Module *m;
     const char *mod, *file;
     int data, code, bad;
+    bool gu;  // (the patches being read are GU's: collected, then translated all or none)
+    GuPatch *gup;
+    int ngu, gucap;
 } Apply;
+
+// GU 1.4.0's main (MHGU's mods are made for it): its patches go through gucompat_translate_patch
+static const uint8_t GU_MAIN_ID[32] = {0xFB, 0x08, 0xF1, 0xD2, 0x0F, 0xD1, 0x20, 0x4F,
+                                       0xE7, 0x07, 0x06, 0x72, 0x77, 0x7F, 0x86, 0x9B};
 
 // Patches of main's or sdk's code, for mods_patch_code
 typedef struct { Module *m; uint32_t off, len; uint8_t *bytes; const char *mod, *file; } Pending;
@@ -85,6 +95,16 @@ static int npending, pending_cap;
 static void apply(Apply *a, uint32_t off, const uint8_t *bytes, uint32_t len) {
     Module *m = a->m;
     if (!len) return;
+    if (a->gu) {
+        if (a->ngu == a->gucap) {
+            a->gucap = a->gucap ? 2 * a->gucap : 64;
+            a->gup = realloc(a->gup, a->gucap * sizeof *a->gup);
+        }
+        GuPatch *g = &a->gup[a->ngu++];
+        g->off = off, g->len = len, g->bytes = malloc(len);
+        memcpy(g->bytes, bytes, len);
+        return;
+    }
     if ((uint64_t)off + len > m->size) { a->bad++; return; }
     bool compiled = m == &g_modules[0] || m == &g_modules[1];  // (a subsdk's code is interpreted: it just changes)
     if (compiled && off < m->text_off + m->text_size && off + len > m->text_off) {  // code: see mods_patch_code
@@ -208,7 +228,12 @@ static void pchtxt(Apply *a, const char *path, const uint8_t id[32]) {
         if (cm) *cm = 0;
         s[strcspn(s, "\r\n")] = 0;
         if (!*s) continue;
-        if (!strncasecmp(s, "@nsobid-", 8)) { ours = id_matches(s + 8, id); continue; }
+        if (!strncasecmp(s, "@nsobid-", 8)) {
+            ours = id_matches(s + 8, id);
+            a->gu = !ours && a->m == &g_modules[0] && id_matches(s + 8, GU_MAIN_ID);
+            ours |= a->gu;
+            continue;
+        }
         if (!strncasecmp(s, "@flag", 5)) {
             char key[64];
             long v;
@@ -289,6 +314,49 @@ static void ips(Apply *a, const char *path) {
     free(b);
 }
 
+// A file's patches of GU's main, as MHXX's: all of them, or none when any part has no twin in MHXX (a mod's patches
+// depend on each other: half of them could leave the game in a state neither game has)
+static void apply_gu(Apply *a) {
+    if (!a->ngu) return;
+    // (patches one after another in memory become one: a movw / movt / add pc on three lines is one address)
+    int k = 0;
+    for (int i = 1; i < a->ngu; i++) {
+        GuPatch *p = &a->gup[k], *q = &a->gup[i];
+        if (q->off == p->off + p->len && p->len + q->len <= 0x10000) {
+            p->bytes = realloc(p->bytes, p->len + q->len);
+            memcpy(p->bytes + p->len, q->bytes, q->len);
+            p->len += q->len;
+            free(q->bytes);
+        } else {
+            a->gup[++k] = *q;
+        }
+    }
+    a->ngu = k + 1;
+    int failed = 0;
+    char why[200] = "";
+    uint32_t *xx = malloc(a->ngu * sizeof *xx);
+    uint8_t **out = malloc(a->ngu * sizeof *out);
+    for (int i = 0; i < a->ngu; i++) {
+        char w[200];
+        out[i] = malloc(a->gup[i].len);
+        if (!gucompat_translate_patch(a->gup[i].off, a->gup[i].bytes, a->gup[i].len, &xx[i], out[i], w, sizeof w)) {
+            if (!failed) snprintf(why, sizeof why, "%s", w);
+            failed++;
+        }
+    }
+    a->gu = false;
+    if (failed) {
+        LOG("[mods] %s: %s is for MHGU 1.4.0: %d of its %d patch(es) have no twin in MHXX (first: %s): none applied\n",
+            a->mod, a->file, failed, a->ngu, why);
+    } else {
+        for (int i = 0; i < a->ngu; i++) apply(a, xx[i], out[i], a->gup[i].len);
+        LOG("[mods] %s: %s is for MHGU 1.4.0: its %d patch(es) translated to MHXX's\n", a->mod, a->file, a->ngu);
+    }
+    for (int i = 0; i < a->ngu; i++) free(out[i]), free(a->gup[i].bytes);
+    free(out), free(xx), free(a->gup);
+    a->gup = NULL, a->ngu = a->gucap = 0;
+}
+
 void mods_patch_module(Module *m, const uint8_t build_id[32]) {
     list_mods();
     for (int i = 0; i < g_nmods; i++) {
@@ -303,9 +371,11 @@ void mods_patch_module(Module *m, const uint8_t build_id[32]) {
             if (!dot) continue;
             char path[1300];
             snprintf(path, sizeof path, "%s/%s", ex, e->d_name);
-            Apply a = {m, g_names[i], strdup(e->d_name), 0, 0, 0};  // (the name stays: mods_patch_code logs it)
+            Apply a = {m, g_names[i], strdup(e->d_name), 0, 0, 0, false, NULL, 0, 0};  // (the name stays: mods_patch_code logs it)
             if (!strcasecmp(dot, ".pchtxt")) pchtxt(&a, path, build_id);
             else if (!strcasecmp(dot, ".ips") && id_matches(e->d_name, build_id)) ips(&a, path);
+            else if (!strcasecmp(dot, ".ips") && m == &g_modules[0] && id_matches(e->d_name, GU_MAIN_ID)) a.gu = true, ips(&a, path);
+            apply_gu(&a);
             if (!a.data && !a.code && !a.bad) {  // (for another module or version)
                 free((char *)a.file);
                 continue;

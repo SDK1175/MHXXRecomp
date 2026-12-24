@@ -60,6 +60,7 @@ extern int g_nexefs;  // the code modules of exefs/: main, sdk, then the mods' s
 void loader_load(const char *exefs_dir);
 // A mod's subsdk not where the game's layout puts it: is addr within slack bytes of the range it expects (an address
 // the mod's patches use for it)? *shift: where it is minus where it is expected. false: no such module.
+bool loader_relative_slot(const Module *m, uint32_t off);  // (an R_ARM_RELATIVE word: a pointer of the module's own)
 bool loader_moved(uint32_t addr, uint32_t slack, int32_t *shift);
 uint32_t loader_find_symbol(const char *name);
 // An NRO (a module loaded at run time: Forge plugins) at base, relocated against the loaded modules. NULL if invalid.

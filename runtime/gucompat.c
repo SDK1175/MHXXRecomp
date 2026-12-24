@@ -717,3 +717,86 @@ void gucompat_check_signatures(const char *plugin, uint32_t ro, uint32_t len) {
     }
     if (checked || logged) LOG("[forge] %s: %d checks of GU's code match, %d differ (above)\n", plugin, checked, logged);
 }
+
+// ---- GU's exefs patches (runtime/mods.c: a mod's .ips / .pchtxt for GU 1.4.0's main) ----------------------------
+// A patch of GU's main at image offset gu, len bytes, as one of MHXX's: where it goes (*xx) and its bytes (out, len
+// bytes). Code: the range it is in, as runtime/game/gu2xx.h has it, and in its words a B / BL to GU's code goes to
+// MHXX's twin, and a movw / movt pair that names GU's data or code (main + offset, or an offset an `add r, pc, r`
+// right after makes relative to the pc) names MHXX's. Data: where GU's is in MHXX, and a word there that MHXX's slot
+// holds a pointer in names MHXX's data or code. 0, and why, when a part of it has no twin in MHXX.
+static uint32_t movw_imm(uint32_t w) { return (w >> 4 & 0xF000u) | (w & 0xFFFu); }
+static uint32_t movw_set(uint32_t w, uint32_t v) { return (w & 0xFFF0F000u) | (v & 0xF000u) << 4 | (v & 0xFFFu); }
+static uint32_t gu_twin(uint32_t gu) {  // MHXX's offset of GU's code or data at offset gu, 0: none
+    const Range *r = range_of_gu(gu);
+    return r ? r->xx + (gu - r->gu) : global_xx(gu);
+}
+int gucompat_translate_patch(uint32_t gu, const uint8_t *in, uint32_t len, uint32_t *xx, uint8_t *out, char *why,
+                             size_t whyn) {
+    memcpy(out, in, len);
+    const Range *r = range_of_gu(gu);
+    if (r) {  // ---- code
+        if (gu + len - r->gu > r->len) { snprintf(why, whyn, "crosses the end of a stretch of GU's code MHXX shares"); return 0; }
+        *xx = r->xx + (gu - r->gu);
+        if ((gu | len) & 3) return 1;  // (not whole instructions: the bytes as they are)
+        uint32_t n = len / 4;
+        for (uint32_t i = 0; i < n; i++) {
+            uint32_t w, p = gu + 4 * i, q = *xx + 4 * i;
+            memcpy(&w, out + 4 * i, 4);
+            if ((w >> 28) != 0xF && (w & 0x0E000000u) == 0x0A000000u) {  // B / BL
+                uint32_t t = p + 8 + (uint32_t)((int32_t)(w << 8) >> 6), tx = range_of_gu(t) ? gu_twin(t) : 0;
+                if (!tx) { snprintf(why, whyn, "a jump at GU main+%x to main+%x: no twin in MHXX", p, t); return 0; }
+                int32_t d = (int32_t)(tx - (q + 8));
+                if (d < -0x2000000 || d >= 0x2000000) { snprintf(why, whyn, "a jump at GU main+%x: too far in MHXX", p); return 0; }
+                w = (w & 0xFF000000u) | ((uint32_t)d >> 2 & 0xFFFFFFu);
+                memcpy(out + 4 * i, &w, 4);
+            } else if ((w & 0x0FF00000u) == 0x03000000u) {  // movw rd: with its movt, a value to look at
+                uint32_t rd = w >> 12 & 15, j = i + 1, t = 0;
+                for (; j < n && j < i + 4; j++) {
+                    memcpy(&t, out + 4 * j, 4);
+                    if ((t & 0x0FF00000u) == 0x03400000u && (t >> 12 & 15) == rd) break;
+                }
+                if (j >= n || j >= i + 4) continue;
+                uint32_t v = movw_imm(t) << 16 | movw_imm(w), nv = 0;
+                uint32_t a, u = 0;  // an add rd, pc, rd (or rd, rd, pc) right after: an offset from that pc
+                for (a = j + 1; a < j + 3; a++) {  // (past the patch: the game's code there, MHXX's twin of GU's)
+                    if (a < n) memcpy(&u, out + 4 * a, 4);
+                    else u = *xx + 4 * a + 4 <= g_modules[0].text_off + g_modules[0].text_size ? LD32(MAIN_BASE + *xx + 4 * a) : 0;
+                    if ((u & 0x0FFF0FF0u) == 0x008F0000u && (u & 15) == rd && (u >> 12 & 15) == rd) break;
+                    if ((u & 0x0FF00FFFu) == 0x0080000Fu && (u >> 16 & 15) == rd && (u >> 12 & 15) == rd) break;
+                }
+                if (a < j + 3) {
+                    uint32_t target = gu + 4 * a + 8 + v, tx = gu_twin(target);
+                    if (!tx) { snprintf(why, whyn, "an address at GU main+%x (main+%x) has no twin in MHXX", p, target); return 0; }
+                    nv = tx - (*xx + 4 * a + 8);
+                } else if (v - MAIN_BASE < 0x02000000u && gu_twin(v - MAIN_BASE)) {
+                    nv = MAIN_BASE + gu_twin(v - MAIN_BASE);
+                } else {
+                    continue;  // (a number)
+                }
+                w = movw_set(w, nv & 0xFFFF), t = movw_set(t, nv >> 16);
+                memcpy(out + 4 * i, &w, 4), memcpy(out + 4 * j, &t, 4);
+            }
+        }
+        return 1;
+    }
+    uint32_t x = global_xx(gu);  // ---- data
+    if (!x || (len > 1 && global_xx(gu + len - 1) != x + len - 1)) {
+        snprintf(why, whyn, "GU main+%x: %s", gu, gu < GU_DATA_START ? "GU code MHXX doesn't share" : "data with no twin in MHXX");
+        return 0;
+    }
+    *xx = x;
+    if ((gu | len) & 3) return 1;
+    for (uint32_t k = 0; k < len; k += 4) {
+        uint32_t w, tw;
+        memcpy(&w, out + k, 4);
+        if (w - MAIN_BASE < 0x02000000u && (tw = gu_twin(w - MAIN_BASE))) {
+            w = MAIN_BASE + tw;  // (main + GU's offset, as mods write their pointers: MHXX's)
+        } else if (w && loader_relative_slot(&g_modules[0], x + k) && (tw = gu_twin(w))) {
+            w = tw;  // (an offset in a word the loader relocates: a pointer, to MHXX's)
+        } else {
+            continue;
+        }
+        memcpy(out + k, &w, 4);
+    }
+    return 1;
+}

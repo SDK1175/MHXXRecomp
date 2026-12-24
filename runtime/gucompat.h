@@ -3,6 +3,7 @@
 // region of its own where the game's code is laid out at GU's addresses. Reading it shows MHXX's code as GU has it,
 // calling into it runs MHXX's function, and Forge's hooks and patches there go to MHXX's code.
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 // At the top of the stack region, which is told to the game 64 MB smaller (rt.h STACK_SIZE): nothing else is there,
@@ -32,3 +33,7 @@ int gucompat_fix_plugin(const char *name, uint32_t text, uint32_t size);
 uint32_t gucompat_data(uint32_t gu);
 // The address in MHXX of GU's code at main + gu, 0: not in the table
 uint32_t gucompat_code(uint32_t gu);
+// A mod's patch of GU 1.4.0's main (image offset gu, len bytes) as one of MHXX's: *xx and out (len bytes). 0 (why
+// says why) when a part of it has no twin in MHXX (runtime/mods.c applies a file's patches all or none)
+int gucompat_translate_patch(uint32_t gu, const uint8_t *in, uint32_t len, uint32_t *xx, uint8_t *out, char *why,
+                             size_t whyn);

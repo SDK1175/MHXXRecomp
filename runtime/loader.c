@@ -250,6 +250,20 @@ static uint32_t resolve(Module *m, uint32_t symidx, bool plugin) {
     return hle_register(name, NULL);
 }
 
+// Is the word at module offset off one the loader will add the base to (R_ARM_RELATIVE: a pointer of the module's
+// own)? For runtime/gucompat.c, translating a mod's patch of GU's data: before relocation, as the patches go in.
+bool loader_relative_slot(const Module *m, uint32_t off) {
+    uint32_t rel = 0, relsz = 0;
+    for (const Elf32Dyn *d = G2H(m->dynamic); d->tag != DT_NULL; d++) {
+        if (d->tag == DT_REL) rel = m->base + d->val;
+        if (d->tag == DT_RELSZ) relsz = d->val;
+    }
+    if (!rel || !in_module(m, rel - m->base, relsz)) return false;
+    for (uint32_t i = 0; i < relsz / 8; i++)
+        if (LD32(rel + 8 * i) == off) return (LD32(rel + 8 * i + 4) & 0xFF) == R_ARM_RELATIVE;
+    return false;
+}
+
 // false: a plugin this port can't relocate (logged); the game's own modules can't fail (FATAL)
 static bool relocate(Module *m, bool plugin) {
     uint32_t rel = 0, relsz = 0, jmprel = 0, pltsz = 0, pltrel = DT_REL;
