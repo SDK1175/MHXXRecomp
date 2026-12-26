@@ -2242,8 +2242,7 @@ static void save_glsl(const char *src, uint64_t addr, const char *suffix) {
     if (f) { fputs(src, f); fclose(f); }
 }
 
-#define FXAA_FS_HASH 0x8530ded68f4407dfull  // the game's FXAA fragment shader
-static uint64_t prog_fs_hash(Prog *p);
+static bool is_game_fxaa(Prog *p);
 
 static void compile_program(void *arg) {
     Prog *p = arg;
@@ -2253,7 +2252,7 @@ static void compile_program(void *arg) {
     const char *fsrc = p->fi->msl;
     // The game's FXAA: hand-written, as the translation is slow (shaders.c "fxaa.frag.game"). Here and not at the
     // translation, so that it also reaches the sources kept in programs.src by earlier versions.
-    if (prog_fs_hash(p) == FXAA_FS_HASH && !p->fkey.alpha_func && !p->fkey.alpha_coverage && !p->fkey.rt_kind[0] &&
+    if (is_game_fxaa(p) && !p->fkey.alpha_func && !p->fkey.alpha_coverage && !p->fkey.rt_kind[0] &&
         (p->fkey.vs_out_mask & 2))
         fsrc = vk_builtin_source("fxaa.frag.game");
     char *over = NULL;
@@ -3734,6 +3733,18 @@ static uint64_t prog_fs_hash(Prog *p) {
     return p->chash[1];
 }
 
+// MHXX 1.5.1 uses different shader binaries for the same pass. Check the pair and the input used by fxaa.frag.game.
+static bool is_game_fxaa(Prog *p) {
+    uint64_t fs = prog_fs_hash(p);
+    if (fs == 0x8530ded68f4407dfull) return true;  // MHGU
+    if (fs != 0xb9ed01c5da55e64eull || p->fi->ntex != 1 || !(p->fkey.vs_out_mask & 2) ||
+        p->fkey.alpha_func || p->fkey.alpha_coverage || p->fkey.rt_kind[0])
+        return false;
+    // With the program cache disabled, compute the vertex hash on first use too.
+    if (!p->chash[0]) p->chash[0] = code_hash(p->code[0], p->cmax[0], 0);
+    return p->chash[0] == 0xe38d7b7d5d9e5648ull;
+}
+
 // FXAA 3.11 (FXAAMode = 3_11): the game's FXAA pass draws shaders.c "fxaa.frag" instead, from the same input into the
 // same target. False: not possible, the game's own pass draws.
 static VkDescriptorSetLayout fxaa_set_layout;
@@ -3828,12 +3839,11 @@ static bool fxaa_311(NvnTexture *src) {
 // FXAA 3.11 there (fxaa_311).
 static void copy_texture(const TexRef *src, const TexRef *dst, uint64_t flags);
 static bool fxaa_skipped(Prog *pr) {
-    if (prog_fs_hash(pr) == FXAA_FS_HASH) {
-        aa_pass_frame = g_present_count;  // (menus: full_picture)
-        gp_next_note = " (FXAA)";
-    }
+    if (!is_game_fxaa(pr)) return false;
+    aa_pass_frame = g_present_count;  // (menus: full_picture)
+    gp_next_note = " (FXAA)";
     bool fxaa_311_on = config_live_fxaa() && config_live_fxaa_mode() == FXAA_311;
-    if ((config_live_fxaa() && !fxaa_311_on) || prog_fs_hash(pr) != FXAA_FS_HASH || pr->fi->ntex != 1 || !st.rt.ncolor ||
+    if ((config_live_fxaa() && !fxaa_311_on) || pr->fi->ntex != 1 || !st.rt.ncolor ||
         !st.rt.color[0])
         return false;
     NvnTexture *src = shader_texture_object(1, &pr->fi->tex[0]);
