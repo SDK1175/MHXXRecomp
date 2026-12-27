@@ -1,5 +1,7 @@
 <h1 align="center">MHXX Recomp</h1>
 
+<p align="center"><b>한국어</b> · <a href="README.en.md">English</a></p>
+
 <p align="center"><b>몬스터헌터 더블크로스 Nintendo Switch Ver.</b>를 에뮬레이터 없이 PC에서 네이티브로 실행하는 포팅</p>
 
 <p align="center">
