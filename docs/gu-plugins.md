@@ -49,7 +49,7 @@
 | Aerial Jump Slash | ✅ 동작 | 코드 패치 + arc |
 | 2B Armor (Bherna) | ✅ 동작 | 코드 패치 + 모델 |
 | 4U Charge Blade (Ver 1.1.2) | ✅ 동작 | 영문판 치트 파일(`fb08f1d20fd1204f.txt`)을 `cheats\`에. 같이 든 "60 FPS" 치트는 덥크에서 프레임을 흐트러뜨려서 자동으로 빠짐(포팅의 프레임 설정을 쓰세요) |
-| MHGU Definitive Edition | ❌ 안 됨 | 모드 자체 코드(`subsdk1`)가 영문판의 메모리·세이브 구조를 그대로 써서 옮길 수 없음. 세이브 보호를 위해 그 코드는 불러오지 않음 |
+| MHGU Definitive Edition | ❌ 영문판용은 안 됨 | 모드 자체 코드(`subsdk1`)가 영문판의 메모리·세이브 구조를 그대로 써서 옮길 수 없음. 세이브 보호를 위해 그 코드는 불러오지 않음. 덥크에서는 덥크용으로 다시 빌드한 [Definitive Edition 덥크판](https://github.com/SDK1175/MHXX-Definitive-Edition/releases)을 쓰세요 (0.11.3 이상) |
 
 ## 데이터 모드 (텍스처)
 
